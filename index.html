@@ -229,6 +229,16 @@ select option{background:#142943;color:#fff}
 .otdr-light button,.otdr-light select,.otdr-light input{background:#fff!important;color:#111827!important;border-color:#8793a5!important}
 .otdr-light .meter .keys button.on,.otdr-light button.primary{background:#1d4f91!important;color:#fff!important}
 .otdr-light .trace-offset-tools{background:#f3f5f8!important;border-color:#8793a5!important}
+
+.msbox{border:1px solid #2b4568;border-radius:8px;padding:8px 12px;margin:6px 0;font-size:12.5px}
+.msbox [hidden]{display:none!important}
+.msrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}
+.msbox input{width:72px}.msres{margin:6px 0;line-height:1.7}.msres .big{font-size:20px}
+.msres .ok{color:#22c55e!important}.msres .bad{color:#ef4444!important}
+.msbox button.on{background:#2563eb;color:#fff}
+.knobrow{gap:16px;flex-wrap:nowrap}
+.knob{flex:0 0 76px;height:76px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#94a3b8,#334155 70%);border:3px solid #64748b;position:relative;cursor:grab;touch-action:none;user-select:none}
+.knob i{position:absolute;left:50%;top:6px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff}
 </style></head>
 <body><div class="app">
 <header class="top"><div><div class="brand">OTDR <span>PRO ANALYZER v2.5</span></div><div class="sub">Smart Event Matching 2.0 · Measurement Quality & Confidence · AI Professional Diagnostics · Xử lý cục bộ trên trình duyệt</div></div><div class="actions"><label class="filebtn">＋ Mở file SOR<input id="files" type="file" accept=".sor,.SOR" multiple hidden></label><button id="exportCsv" disabled>Xuất Excel</button><button id="print" disabled>In / PDF</button><button id="exportAll" disabled>Xuất báo cáo tổng hợp</button><button id="exportCsvText" disabled>Xuất CSV</button></div></header>
@@ -543,12 +553,103 @@ function renderMeter(){
 meterTop.addEventListener('click',e=>{const row=e.target.closest('tr[data-m]');if(row)meterSelect(+row.dataset.m);});
 meterBottom.addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k,t=activeTrace();if(!k||!t)return;if(k==='trace'||k==='analysis'){meterTable=k==='analysis';draw();return;}const n=t.events.length;if(!n)return;meterSelect(selectedEvent==null?(k==='next'?0:n-1):(selectedEvent+(k==='next'?1:n-1))%n);});
 meterBtn.onclick=()=>{meterOn=!meterOn;safeSet('otdr_meter_layout',meterOn?'1':'0');draw();renderMeter();};
-const canvas=$('chart'),ctx=canvas.getContext('2d');function draw(){const t=activeTrace();if(!t)return;const dpr=devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const pad={l:62,r:18,t:18,b:42},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;const xShift=tr=>Number(tr.xOffset||0),yShift=tr=>Number(tr.yOffset||0);const chartTraces=traces.filter(tr=>tr.showOnChart!==false);let xmin=view?.x0??minOf(chartTraces.map(tr=>(tr.points[0]?.x||0)+xShift(tr))),xmax=view?.x1??maxOf(chartTraces.map(tr=>(tr.points.at(-1)?.x||tr.lengthKm)+xShift(tr)));if(xmax<=xmin){xmin=0;xmax=1;}let visible=chartTraces.flatMap(tr=>tr.points.filter(p=>p.x+xShift(tr)>=xmin&&p.x+xShift(tr)<=xmax).map(p=>p.y+yShift(tr)));let ymin=minOf(visible),ymax=maxOf(visible);if(!Number.isFinite(ymin)){ymin=-100;ymax=0;}let center=(ymin+ymax)/2+yPan,range=Math.max(2,(ymax-ymin)*1.08)/Math.max(1,yZoom);ymin=center-range/2;ymax=center+range/2;const X=x=>pad.l+(x-xmin)/(xmax-xmin)*pw,Y=y=>pad.t+(ymax-y)/(ymax-ymin)*ph;
- ctx.strokeStyle=pal('#263a53','#c3ccd8');ctx.lineWidth=1;ctx.fillStyle=pal('#9aabc2','#1f2937');ctx.font='11px Segoe UI';ctx.textAlign='right';ctx.textBaseline='middle';for(let i=0;i<=5;i++){let y=pad.t+ph*i/5,val=ymax-(ymax-ymin)*i/5;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillText(val.toFixed(1),pad.l-8,y);}ctx.textAlign='center';ctx.textBaseline='top';for(let i=0;i<=6;i++){let x=pad.l+pw*i/6,val=xmin+(xmax-xmin)*i/6;ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ph);ctx.stroke();ctx.fillText(val.toFixed(2),x,pad.t+ph+8);}ctx.fillStyle=pal('#c6d5e8','#111827');ctx.fillText('Khoảng cách (km)',pad.l+pw/2,h-17);ctx.save();ctx.translate(14,pad.t+ph/2);ctx.rotate(-Math.PI/2);ctx.fillText('Mức tín hiệu tương đối (dB)',0,0);ctx.restore();
- traces.forEach((tr,ti)=>{if(tr.showOnChart===false)return;ctx.strokeStyle=traceColor(ti);ctx.lineWidth=ti===active?1.8:1.2;ctx.globalAlpha=ti===active?1:.72;ctx.beginPath();let started=false;const step=Math.max(1,Math.floor(tr.points.length/10000));for(let i=0;i<tr.points.length;i+=step){let p=tr.points[i],xx=p.x+xShift(tr);if(xx<xmin||xx>xmax)continue;let x=X(xx),y=Y(p.y+yShift(tr));if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);}ctx.stroke();});ctx.globalAlpha=1;
- t.events.forEach((e,ei)=>{let xx=e.distance+xShift(t);if(xx<xmin||xx>xmax)return;let x=X(xx);ctx.strokeStyle=ei===selectedEvent?'#ff3038':pal('#ffb454','#4b5563');ctx.lineWidth=ei===selectedEvent?3:1;ctx.setLineDash(ei===selectedEvent?[]:[3,4]);if(!meterOn||ei===selectedEvent){ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ph);ctx.stroke();}ctx.setLineDash([]);if(meterOn&&t.points.length){const my=Y(nearest(t.points,e.distance).y+yShift(t))+7;ctx.fillStyle=ei===selectedEvent?'#ff3038':pal('#ffb454','#4b5563');ctx.beginPath();ctx.moveTo(x,my);ctx.lineTo(x-6,my+10);ctx.lineTo(x+6,my+10);ctx.fill();ctx.fillText(String(e.number),x,my+13);}if(ei===selectedEvent){ctx.fillStyle='#ff3038';ctx.fillRect(x-24,pad.t+26,48,18);ctx.fillStyle='#fff';ctx.fillText('EVT '+e.number,x,pad.t+29);}});[[A,activeMarker==='A'?'#ff3038':'#35c58a','A',lockA],[B,activeMarker==='B'?'#ff3038':'#ff7185','B',lockB]].forEach(([v,c,l,locked])=>{if(v==null)return;let x=X(v+xShift(t));ctx.strokeStyle=c;ctx.lineWidth=activeMarker===l?3:2;ctx.setLineDash(locked?[6,3]:[]);ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ph);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=c;ctx.fillRect(x-15,pad.t+5,30,18);ctx.fillStyle='#fff';ctx.fillText(l+(locked?'🔒':''),x,pad.t+8);});canvas._plot={pad,pw,ph,xmin,xmax,X,Y,perPx:(ymax-ymin)/ph};renderMeter();}
+const canvas=$('chart'),ctx=canvas.getContext('2d');
+// ===== ĐO SUY HAO (2 điểm, LSA A–B, mối hàn LSA) VÀ NÚM XOAY MARKER =====
+let msMode='splice',msFit=null;
+try{msMode=localStorage.getItem('otdr_measure_mode')||'splice';}catch(e){}
+const msBox=document.createElement('div');msBox.className='msbox';
+msBox.innerHTML=`<div class="msrow"><b>Đo suy hao</b><select data-f="mode"><option value="splice">Suy hao mối hàn (tại A)</option><option value="lsa">LSA đoạn A–B (dB/km)</option><option value="two">2 điểm A–B</option></select>
+<span data-g="splice">Đoạn khớp trước (m) <input data-f="before" type="number" min="10" step="10" value="500"> Khoảng L (m) <input data-f="gap" type="number" min="1" step="1"> Đoạn khớp sau (m) <input data-f="after" type="number" min="10" step="10" value="500"></span></div>
+<div class="msres" aria-live="polite"></div>
+<div class="msrow knobrow"><div class="knob" tabindex="0" role="slider" aria-label="Núm xoay di chuyển con trỏ" title="Kéo xoay hoặc lăn chuột trên núm; phím ← →"><i></i></div>
+<div><div class="msrow"><button type="button" data-k="A">Con trỏ A</button><button type="button" data-k="B">Con trỏ B</button><button type="button" data-k="left">◀</button><button type="button" data-k="right">▶</button>
+Bước <select data-f="step"><option value="1">1 mẫu</option><option value="10">10 mẫu</option><option value="100">100 mẫu</option></select></div><div class="msrow" data-f="pos"></div></div></div>`;
+meterBottom.after(msBox);
+const msEl=f=>msBox.querySelector(`[data-f="${f}"]`);
+msEl('mode').value=msMode;
+// Khớp đường thẳng bình phương tối thiểu (LSA) trên đoạn [lo, hi]
+function lsa(pts,lo,hi){let n=0,sx=0,sy=0,sxx=0,sxy=0,first=null,last=null;for(const p of pts){if(p.x<lo)continue;if(p.x>hi)break;n++;sx+=p.x;sy+=p.y;sxx+=p.x*p.x;sxy+=p.x*p.y;if(first===null)first=p.x;last=p.x;}const d=n*sxx-sx*sx;if(n<5||!d)return null;const m=(n*sxy-sx*sy)/d,c=(sy-m*sx)/n;return {lo:first,hi:last,at:x=>m*x+c,slope:m};}
+function defaultGap(t){const ns=maxOf((t.fixed?.pulse||[]).map(Number).filter(Number.isFinite));return Number.isFinite(ns)&&ns>0?Math.max(20,Math.round(ns*0.1*3+10)):30;}
+function measure(){
+  const t=activeTrace(),out=msBox.querySelector('.msres');msFit=null;
+  if(!t){out.textContent='Chưa mở trace.';return;}
+  msBox.querySelector('[data-g="splice"]').hidden=msMode!=='splice';
+  if(!msEl('gap').value)msEl('gap').value=defaultGap(t);
+  msEl('pos').textContent=`Đang điều khiển ${activeMarker} · A: ${A==null?'—':A.toFixed(4)+' km'} · B: ${B==null?'—':B.toFixed(4)+' km'}`;
+  msBox.querySelectorAll('[data-k="A"],[data-k="B"]').forEach(b=>b.classList.toggle('on',b.dataset.k===activeMarker));
+  if(msMode==='splice'){
+    if(A==null){out.textContent='Đặt con trỏ A đúng tại điểm bắt đầu tụt của mối hàn.';return;}
+    const km=f=>Math.max(0,Number(msEl(f).value)||0)/1000,L=km('gap'),guard=Math.min(L/4,0.005);
+    // Không lấn sang sự kiện trước và sau
+    const prev=t.events.map(e=>e.distance).filter(d=>d<A-L/2),next=t.events.map(e=>e.distance).filter(d=>d>A+L);
+    const left=lsa(t.points,Math.max(A-km('before'),prev.length?maxOf(prev)+L:L,0),A-guard);
+    const right=lsa(t.points,A+L,Math.min(A+L+km('after'),next.length?minOf(next)-guard:t.lengthKm));
+    if(!left||!right){out.textContent='Không đủ điểm sạch ở một phía để khớp. Hãy đổi vị trí A, khoảng L hoặc độ dài đoạn khớp.';return;}
+    const loss=left.at(A)-right.at(A);msFit={left,right,at:A,L};
+    const ok=loss<=thresholds.splice;
+    out.innerHTML=`Splice loss: <b class="big">${loss.toFixed(3)} dB</b> <b class="${ok?'ok':'bad'}">${ok?'ĐẠT':'VƯỢT NGƯỠNG'} (${thresholds.splice} dB)</b><br>Vị trí ${A.toFixed(4)} km · dB/km trước: ${(-left.slope).toFixed(3)} (${((left.hi-left.lo)*1000).toFixed(0)} m) · sau: ${(-right.slope).toFixed(3)} (${((right.hi-right.lo)*1000).toFixed(0)} m)`;
+  }else{
+    if(A==null||B==null){out.textContent='Đặt đủ hai con trỏ A và B.';return;}
+    const lo=Math.min(A,B),hi=Math.max(A,B);
+    if(msMode==='two'){out.innerHTML=`2-Pt Loss: <b class="big">${(nearest(t.points,lo).y-nearest(t.points,hi).y).toFixed(3)} dB</b><br>Khoảng cách ${((hi-lo)*1000).toFixed(1)} m`;return;}
+    const fit=lsa(t.points,lo,hi);
+    if(!fit){out.textContent='Đoạn A–B quá ngắn để khớp.';return;}
+    msFit={left:fit};
+    out.innerHTML=`LSA loss A–B: <b class="big">${(fit.at(lo)-fit.at(hi)).toFixed(3)} dB</b><br>Suy hao sợi ${(-fit.slope).toFixed(3)} dB/km trên ${((hi-lo)*1000).toFixed(1)} m. Đoạn A–B nên không chứa sự kiện.`;
+  }
+}
+// Vẽ đường khớp và khoảng L lên đồ thị
+function drawMeasure(t,X,Y,pad,pw,ph){
+  measure();if(!msFit||!t)return;
+  const dx=Number(t.xOffset)||0,dy=Number(t.yOffset)||0;
+  ctx.save();ctx.beginPath();ctx.rect(pad.l,pad.t,pw,ph);ctx.clip();ctx.lineWidth=1.6;
+  const line=(f,a,b,dash)=>{ctx.setLineDash(dash);ctx.beginPath();ctx.moveTo(X(a+dx),Y(f.at(a)+dy));ctx.lineTo(X(b+dx),Y(f.at(b)+dy));ctx.stroke();};
+  ctx.strokeStyle=pal('#4ade80','#047857');line(msFit.left,msFit.left.lo,msFit.left.hi,[]);
+  if(msFit.right){const {at,L,left,right}=msFit;line(right,right.lo,right.hi,[]);line(left,left.hi,at,[5,4]);line(right,at,right.lo,[5,4]);
+    ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(X(at+dx),Y(left.at(at)+dy));ctx.lineTo(X(at+dx),Y(right.at(at)+dy)+28);ctx.moveTo(X(at+L+dx),Y(right.at(at+L)+dy));ctx.lineTo(X(at+L+dx),Y(right.at(at)+dy)+28);ctx.stroke();
+    ctx.setLineDash([]);const y=Y(right.at(at)+dy)+24;ctx.beginPath();ctx.moveTo(X(at+dx),y);ctx.lineTo(X(at+L+dx),y);ctx.stroke();ctx.fillStyle=ctx.strokeStyle;ctx.textAlign='left';ctx.fillText('L',X(at+L+dx)+4,y);}
+  ctx.restore();
+}
+function moveCursor(steps){
+  const t=activeTrace();if(!t||!steps)return;
+  if(activeMarker==='A'?lockA:lockB){status(`Marker ${activeMarker} đang khóa.`,'error');return;}
+  const pts=t.points,cur=(activeMarker==='A'?A:B)??((canvas._plot.xmin+canvas._plot.xmax)/2-(Number(t.xOffset)||0));
+  let i=pts.indexOf(nearest(pts,cur));i=Math.max(0,Math.min(pts.length-1,i+steps*Number(msEl('step').value)));
+  const x=pts[i].x;if(activeMarker==='A')A=x;else B=x;
+  // Con trỏ ra ngoài màn hình thì kéo khung nhìn theo
+  const shown=x+(Number(t.xOffset)||0);
+  if(view&&(shown<view.x0||shown>view.x1)){const span=view.x1-view.x0;view={x0:Math.max(0,shown-span/2),x1:Math.max(0,shown-span/2)+span};}
+  updateAB();draw();
+}
+msBox.addEventListener('change',e=>{if(e.target.dataset.f==='mode'){msMode=e.target.value;safeSet('otdr_measure_mode',msMode);}draw();measure();});
+msBox.addEventListener('click',e=>{const k=e.target.closest('button')?.dataset.k;if(!k)return;if(k==='A'||k==='B'){activeMarker=k;mode=null;draw();measure();}else moveCursor(k==='left'?-1:1);});
+const knob=msBox.querySelector('.knob');let turn=0,lastAngle=null,rest=0;
+const angle=e=>{const r=knob.getBoundingClientRect();return Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)*180/Math.PI;};
+function spin(deg){turn+=deg;rest+=deg;knob.style.transform=`rotate(${turn}deg)`;const n=Math.trunc(rest/8);if(n){rest-=n*8;moveCursor(n);}}
+knob.addEventListener('pointerdown',e=>{lastAngle=angle(e);knob.setPointerCapture(e.pointerId);});
+knob.addEventListener('pointermove',e=>{if(lastAngle===null)return;const a=angle(e),d=((a-lastAngle+540)%360)-180;lastAngle=a;spin(d);});
+['pointerup','pointercancel'].forEach(n=>knob.addEventListener(n,()=>{lastAngle=null;}));
+knob.addEventListener('wheel',e=>{e.preventDefault();spin(e.deltaY>0?8:-8);},{passive:false});
+knob.addEventListener('keydown',e=>{const d={ArrowLeft:-8,ArrowDown:-8,ArrowRight:8,ArrowUp:8}[e.key];if(d){e.preventDefault();spin(d);}});
+function draw(){const t=activeTrace();if(!t)return;const dpr=devicePixelRatio||1,w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const pad={l:62,r:18,t:18,b:42},pw=w-pad.l-pad.r,ph=h-pad.t-pad.b;const xShift=tr=>Number(tr.xOffset||0),yShift=tr=>Number(tr.yOffset||0);const chartTraces=traces.filter(tr=>tr.showOnChart!==false);let xmin=view?.x0??minOf(chartTraces.map(tr=>(tr.points[0]?.x||0)+xShift(tr))),xmax=view?.x1??maxOf(chartTraces.map(tr=>(tr.points.at(-1)?.x||tr.lengthKm)+xShift(tr)));if(xmax<=xmin){xmin=0;xmax=1;}let visible=chartTraces.flatMap(tr=>tr.points.filter(p=>p.x+xShift(tr)>=xmin&&p.x+xShift(tr)<=xmax).map(p=>p.y+yShift(tr)));let ymin=minOf(visible),ymax=maxOf(visible);if(!Number.isFinite(ymin)){ymin=-100;ymax=0;}let center=(ymin+ymax)/2+yPan,range=Math.max(2,(ymax-ymin)*1.08)/Math.max(1,yZoom);ymin=center-range/2;ymax=center+range/2;const X=x=>pad.l+(x-xmin)/(xmax-xmin)*pw,Y=y=>pad.t+(ymax-y)/(ymax-ymin)*ph;
+ ctx.strokeStyle=pal('#263a53','#c3ccd8');ctx.lineWidth=1;ctx.fillStyle=pal('#9aabc2','#1f2937');ctx.font='11px Segoe UI';ctx.textAlign='right';ctx.textBaseline='middle';for(let i=0;i<=5;i++){let y=pad.t+ph*i/5,val=ymax-(ymax-ymin)*i/5;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillText(val.toFixed(ymax-ymin<1?3:ymax-ymin<5?2:1),pad.l-8,y);}ctx.textAlign='center';ctx.textBaseline='top';for(let i=0;i<=6;i++){let x=pad.l+pw*i/6,val=xmin+(xmax-xmin)*i/6;ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ph);ctx.stroke();ctx.fillText(val.toFixed(2),x,pad.t+ph+8);}ctx.fillStyle=pal('#c6d5e8','#111827');ctx.fillText('Khoảng cách (km)',pad.l+pw/2,h-17);ctx.save();ctx.translate(14,pad.t+ph/2);ctx.rotate(-Math.PI/2);ctx.fillText('Mức tín hiệu tương đối (dB)',0,0);ctx.restore();
+ ctx.save();ctx.beginPath();ctx.rect(pad.l,pad.t,pw,ph);ctx.clip();traces.forEach((tr,ti)=>{if(tr.showOnChart===false)return;ctx.strokeStyle=traceColor(ti);ctx.lineWidth=ti===active?1.8:1.2;ctx.globalAlpha=ti===active?1:.72;ctx.beginPath();let started=false;const step=Math.max(1,Math.floor(tr.points.length/10000));for(let i=0;i<tr.points.length;i+=step){let p=tr.points[i],xx=p.x+xShift(tr);if(xx<xmin||xx>xmax)continue;let x=X(xx),y=Y(p.y+yShift(tr));if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);}ctx.stroke();});ctx.restore();ctx.globalAlpha=1;
+ t.events.forEach((e,ei)=>{let xx=e.distance+xShift(t);if(xx<xmin||xx>xmax)return;let x=X(xx);ctx.strokeStyle=ei===selectedEvent?'#ff3038':pal('#ffb454','#4b5563');ctx.lineWidth=ei===selectedEvent?3:1;ctx.setLineDash(ei===selectedEvent?[]:[3,4]);if(!meterOn||ei===selectedEvent){ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ph);ctx.stroke();}ctx.setLineDash([]);if(meterOn&&t.points.length){const my=Y(nearest(t.points,e.distance).y+yShift(t))+7;ctx.fillStyle=ei===selectedEvent?'#ff3038':pal('#ffb454','#4b5563');ctx.beginPath();ctx.moveTo(x,my);ctx.lineTo(x-6,my+10);ctx.lineTo(x+6,my+10);ctx.fill();ctx.fillText(String(e.number),x,my+13);}if(ei===selectedEvent){ctx.fillStyle='#ff3038';ctx.fillRect(x-24,pad.t+26,48,18);ctx.fillStyle='#fff';ctx.fillText('EVT '+e.number,x,pad.t+29);}});[[A,activeMarker==='A'?'#ff3038':'#35c58a','A',lockA],[B,activeMarker==='B'?'#ff3038':'#ff7185','B',lockB]].forEach(([v,c,l,locked])=>{if(v==null)return;let x=X(v+xShift(t));ctx.strokeStyle=c;ctx.lineWidth=activeMarker===l?3:2;ctx.setLineDash(locked?[6,3]:[]);ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ph);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=c;ctx.fillRect(x-15,pad.t+5,30,18);ctx.fillStyle='#fff';ctx.fillText(l+(locked?'🔒':''),x,pad.t+8);});drawMeasure(t,X,Y,pad,pw,ph);canvas._plot={pad,pw,ph,xmin,xmax,X,Y,perPx:(ymax-ymin)/ph};renderMeter();}
 function xAt(ev){const r=canvas.getBoundingClientRect(),p=canvas._plot;if(!p)return 0;return p.xmin+(ev.clientX-r.left-p.pad.l)/p.pw*(p.xmax-p.xmin);}
-canvas.addEventListener('click',e=>{let t=activeTrace();if(!t)return;let x=xAt(e);x=Math.max(0,Math.min(t.lengthKm,x-(Number(t.xOffset)||0)));let target=mode||activeMarker;if(target==='A'){if(lockA){status('Marker A đang khóa. Mở khóa trước khi di chuyển.','error');return;}A=x;activeMarker='A';}else{if(lockB){status('Marker B đang khóa. Mở khóa trước khi di chuyển.','error');return;}B=x;activeMarker='B';}mode=null;updateAB();draw();});canvas.addEventListener('wheel',e=>{e.preventDefault();const t=activeTrace();if(!t)return;let p=canvas._plot,x=xAt(e),factor=e.deltaY<0?.75:1.33,span=(p.xmax-p.xmin)*factor;view={x0:Math.max(0,x-(x-p.xmin)*factor),x1:Math.min(t.lengthKm,p.xmin+(x-p.xmin)*factor+span)};draw();},{passive:false});
+canvas.addEventListener('click',e=>{let t=activeTrace();if(!t)return;let x=xAt(e);x=Math.max(0,Math.min(t.lengthKm,x-(Number(t.xOffset)||0)));let target=mode||activeMarker;if(target==='A'){if(lockA){status('Marker A đang khóa. Mở khóa trước khi di chuyển.','error');return;}A=x;activeMarker='A';}else{if(lockB){status('Marker B đang khóa. Mở khóa trước khi di chuyển.','error');return;}B=x;activeMarker='B';}mode=null;updateAB();draw();});
+// Lăn chuột: phóng to/thu nhỏ cả hai trục, giữ nguyên điểm đang nằm dưới con trỏ
+canvas.addEventListener('wheel',e=>{
+  e.preventDefault();const t=activeTrace(),p=canvas._plot;if(!t||!p)return;
+  const py=e.clientY-canvas.getBoundingClientRect().top,x=Math.max(p.xmin,Math.min(p.xmax,xAt(e))),yv=(p.Y(0)-py)*p.perPx,f=e.deltaY<0?0.75:1/0.75;
+  const list=traces.filter(z=>z.showOnChart!==false),lo=Math.min(0,minOf(list.map(z=>Number(z.xOffset)||0))),hi=maxOf(list.map(z=>z.lengthKm+(Number(z.xOffset)||0)));
+  let x0=x-(x-p.xmin)*f,x1=x+(p.xmax-x)*f;
+  if(x1-x0<0.02&&f<1)return;
+  if(x1-x0>=hi-lo){view=null;yZoom=1;yPan=0;draw();return;}
+  if(x0<lo){x1+=lo-x0;x0=lo;}if(x1>hi){x0-=x1-hi;x1=hi;}
+  view={x0,x1};yZoom=Math.max(1,Math.min(40,yZoom/f));draw();
+  const q=canvas._plot;yPan+=yv-(q.Y(0)-py)*q.perPx;draw();
+},{passive:false});
+
 // ===== KÉO BIỂU ĐỒ BẰNG CHUỘT / NGÓN TAY =====
 let panState=null,panMoved=false,panFrame=0;
 canvas.style.cursor='grab';canvas.style.touchAction='pan-y';canvas.style.userSelect='none';
