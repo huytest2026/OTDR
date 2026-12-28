@@ -239,6 +239,15 @@ select option{background:#142943;color:#fff}
 .knobrow{gap:16px;flex-wrap:nowrap}
 .knob{flex:0 0 76px;height:76px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#94a3b8,#334155 70%);border:3px solid #64748b;position:relative;cursor:grab;touch-action:none;user-select:none}
 .knob i{position:absolute;left:50%;top:6px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff}
+
+section.panel[hidden]{display:none!important}
+.meter .scroll{max-height:260px;resize:vertical}
+.meter table{font-size:12px;min-width:760px}
+.meter th,.meter td{padding-left:5px;padding-right:5px}
+.meter td{white-space:nowrap}
+.meter td.txt{text-align:left;white-space:normal;min-width:110px}
+.meter th:nth-child(3),.meter th:last-child{text-align:left}
+.meter td svg{vertical-align:middle}
 </style></head>
 <body><div class="app">
 <header class="top"><div><div class="brand">OTDR <span>PRO ANALYZER v2.5</span></div><div class="sub">Smart Event Matching 2.0 · Measurement Quality & Confidence · AI Professional Diagnostics · Xử lý cục bộ trên trình duyệt</div></div><div class="actions"><label class="filebtn">＋ Mở file SOR<input id="files" type="file" accept=".sor,.SOR" multiple hidden></label><button id="exportCsv" disabled>Xuất Excel</button><button id="print" disabled>In / PDF</button><button id="exportAll" disabled>Xuất báo cáo tổng hợp</button><button id="exportCsvText" disabled>Xuất CSV</button></div></header>
@@ -533,13 +542,14 @@ function renderMeter(){
   applyLight();
   meterBtn.textContent=meterOn?'Bố cục thường':'Bố cục máy đo';
   const t=activeTrace();meterTop.hidden=!meterOn||!meterTable||!t;meterBottom.hidden=!meterOn||!t;
+  $('events').closest('section').hidden=meterOn&&!!t;
   if(!meterOn||!t)return;
   // Suy hao cộng dồn = suy hao đoạn sợi (dB/km × km) + suy hao các sự kiện phía trước
   let cum=0,last=0,prevLoss=0;
-  const rows=t.events.map((e,i)=>{cum+=prevLoss+(Number.isFinite(e.slope)&&e.slope<32?e.slope:NaN)*(e.distance-last);last=e.distance;prevLoss=Number.isFinite(e.loss)?e.loss:0;const end=isEnd(e);
-    return `<tr data-m="${i}" class="${i===selectedEvent?'sel':''}"><td>${e.number}</td><td>${num(e.distance,4)}km</td><td>${meterIcon(e)}</td><td>${end?'Fiber End':num(e.loss)}</td><td>${num(e.reflect)}</td><td>${end?stars:num(e.slope<32?e.slope:NaN)}</td><td>${end?stars:num(cum)}</td></tr>`;}).join('');
+  const rows=t.events.map((e,i)=>{cum+=prevLoss+(Number.isFinite(e.slope)&&e.slope<32?e.slope:NaN)*(e.distance-last);last=e.distance;prevLoss=Number.isFinite(e.loss)?e.loss:0;const end=isEnd(e),a=eventAssessment(e);
+    return `<tr data-m="${i}" class="${i===selectedEvent?'sel':''}"><td>${e.number}</td><td>${num(e.distance,4)}km</td><td class="txt">${meterIcon(e)} ${esc(e.type)}</td><td>${end?'Fiber End':num(e.loss)}</td><td>${num(e.reflect)}</td><td>${end?stars:num(e.slope<32?e.slope:NaN)}</td><td>${end?stars:num(cum)}</td><td>${esc(e.method||'—')}</td><td><span class="pill ${stateClass(a.state)}">${a.state}</span></td><td class="txt" title="${esc(a.reason)}">${esc(e.comment||a.reason||'')}</td></tr>`;}).join('');
   const old=meterTop.querySelector('.scroll')?.scrollTop||0;
-  meterTop.innerHTML=`<div class="scroll"><table><thead><tr><th>#</th><th>Dist(km)</th><th>Type</th><th>Loss(dB)</th><th>Reflect(dB)</th><th>dB/km</th><th>Cum. Loss(dB)</th></tr></thead><tbody>${rows||'<tr><td colspan="7">Không có sự kiện.</td></tr>'}</tbody></table></div>`;
+  meterTop.innerHTML=`<div class="scroll"><table><thead><tr><th>#</th><th>Dist(km)</th><th>Type</th><th>Loss(dB)</th><th>Reflect(dB)</th><th>dB/km</th><th>Cum. Loss(dB)</th><th>Phương pháp</th><th>Đánh giá</th><th>Ghi chú</th></tr></thead><tbody>${rows||'<tr><td colspan="10">Không có sự kiện.</td></tr>'}</tbody></table></div>`;
   const box=meterTop.querySelector('.scroll'),sel=box.querySelector('tr.sel');box.scrollTop=old;
   if(sel&&(sel.offsetTop<box.scrollTop+24||sel.offsetTop+sel.offsetHeight>box.scrollTop+box.clientHeight))box.scrollTop=sel.offsetTop-box.clientHeight/2;
   const pA=A==null?null:nearest(t.points,A),pB=B==null?null:nearest(t.points,B);
